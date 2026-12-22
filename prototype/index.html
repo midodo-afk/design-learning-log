@@ -26,6 +26,7 @@ button.pri{background:#d9572b;color:#fff;font-weight:700}
 <main>
   <h1>日文點餐練習</h1>
   <p class="sub">聽店員說話，你開口回答。進店 → 點餐 → 結帳。</p>
+  <div class="card" id="progress"></div>
   <div id="app"></div>
 </main>
 <script>
@@ -52,7 +53,23 @@ function speak(t,rate){
 }
 function lines(a){var d=el("div"); d.appendChild(el("div",a[0],"ja")); d.appendChild(el("div",a[1],"small")); d.appendChild(el("div",a[2])); return d;}
 function stages(n){var d=el("div",null,"stages"); NAMES.forEach(function(x,k){d.appendChild(el("span",(k+1)+" "+x,k===n?"on":""));}); return d;}
-function onRate(ok){}
+var KEY="jp-order-progress";
+function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+var data={};
+try{data=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){data={};}
+// 本週（週一起）有練習的天數
+function weekDays(){var d=new Date(),n=0;var back=(d.getDay()+6)%7;for(var k=0;k<=back;k++){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-k);if(data[x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate()])n++;}return n;}
+function showProgress(){
+  var t=data[today()]||{done:0,ok:0};
+  var box=document.getElementById("progress"); box.textContent="";
+  box.appendChild(el("div","今天練了 "+t.done+" 句，會了 "+t.ok+" 句"));
+  box.appendChild(el("div","本週練習 "+weekDays()+" / 3 天","small"));
+}
+function onRate(ok){
+  var t=data[today()]||{done:0,ok:0}; t.done++; if(ok)t.ok++; data[today()]=t;
+  try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}
+  showProgress();
+}
 function show(){
   app.textContent="";
   if(i>=Q.length){
@@ -85,6 +102,7 @@ function show(){
   c.appendChild(open); c.appendChild(back);
   app.appendChild(c);
 }
+showProgress();
 show();
 </script>
 </body>
