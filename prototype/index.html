@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日文點餐練習</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;background:#f7f1e3;color:#3b2f2a;line-height:1.6}
+main{max-width:430px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:28px}
+.sub{color:#7d6e63}
+.card{background:#fff;border:2px solid #3b2f2a;padding:16px;display:flex;flex-direction:column;gap:10px}
+button{font:inherit;font-size:18px;min-height:52px;border:2px solid #3b2f2a;background:#fff;color:#3b2f2a;cursor:pointer;touch-action:manipulation;padding:8px 12px}
+button.pri{background:#d9572b;color:#fff;font-weight:700}
+.row{display:flex;gap:8px}.row button{flex:1}
+.stages{display:flex;gap:6px;font-size:14px}
+.stages span{flex:1;text-align:center;border-bottom:4px solid #d9cdb5;color:#7d6e63}
+.stages span.on{border-color:#d9572b;color:#3b2f2a;font-weight:700}
+.ja{font-size:22px;font-weight:700}
+.small{font-size:14px;color:#7d6e63}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>日文點餐練習</h1>
+  <p class="sub">聽店員說話，你開口回答。進店 → 點餐 → 結帳。</p>
+  <div class="card" id="progress"></div>
+  <div id="app"></div>
+</main>
+<script>
+// 每一題：stage 關卡、staff 店員說的話、ans 你要回的話
+var Q=[
+ {stage:0,sc:"你推門走進拉麵店。",staff:["いらっしゃいませ。何名様ですか？","irasshaimase. nanmei-sama desu ka?","歡迎光臨。請問幾位？"],ans:["一人です。","hitori desu","一個人。（兩位：二人です futari desu）"]},
+ {stage:0,sc:"店員準備帶位。",staff:["カウンター席でもよろしいですか？","kauntā-seki demo yoroshii desu ka?","坐吧台可以嗎？"],ans:["はい、大丈夫です。","hai, daijōbu desu","好，沒問題。"]},
+ {stage:1,sc:"你坐下了，店員走過來。",staff:["ご注文はお決まりですか？","gochūmon wa okimari desu ka?","決定好要點什麼了嗎？"],ans:["ラーメンをひとつください。","rāmen o hitotsu kudasai","請給我一碗拉麵。"]},
+ {stage:1,sc:"店員問份量。",staff:["大盛りにしますか？","ōmori ni shimasu ka?","要大碗嗎？"],ans:["いいえ、普通で大丈夫です。","iie, futsū de daijōbu desu","不用，普通的就好。"]},
+ {stage:1,sc:"店員確認有沒有要加點。",staff:["以上でよろしいですか？","ijō de yoroshii desu ka?","這樣就好了嗎？"],ans:["はい、以上です。","hai, ijō desu","對，這樣就好。"]},
+ {stage:2,sc:"吃完了，你到櫃台。",staff:["お会計は九百円です。お支払いは？","okaikei wa kyūhyaku-en desu. oshiharai wa?","一共 900 日圓。怎麼付款？"],ans:["カードでお願いします。","kādo de onegai shimasu","請刷卡。（付現：現金で genkin de）"]},
+ {stage:2,sc:"店員向你道謝。",staff:["ありがとうございました。","arigatō gozaimashita","謝謝光臨。"],ans:["ごちそうさまでした。","gochisōsama deshita","謝謝招待（我吃飽了）。"]}
+];
+var NAMES=["進店","點餐","結帳"];
+var app=document.getElementById("app"), i=0;
+function el(tag,text,cls){var e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e;}
+function btn(text,fn,cls){var b=el("button",text,cls); b.type="button"; b.onclick=fn; return b;}
+// 挑比較像真人的日文聲音，避開 Eddy、Flo 這類機械音
+function jaVoice(){
+  var list=speechSynthesis.getVoices().filter(function(x){return /^ja/i.test(x.lang)&&!/Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i.test(x.name);});
+  var good=list.filter(function(x){return /enhanced|premium|natural|siri|高音質|プレミアム|拡張/i.test(x.name+x.voiceURI);});
+  var named=list.filter(function(x){return /O-ren|Kyoko|Otoya|Hattori|Nanami|Google/i.test(x.name);});
+  return good[0]||named[0]||list[0];
+}
+if(window.speechSynthesis)speechSynthesis.getVoices();
+function speak(t,rate){
+  if(!window.speechSynthesis){alert("這個瀏覽器不能播放語音，請改用 Safari 或 Chrome，或直接看文字。");return;}
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(t); u.lang="ja-JP"; u.rate=rate||0.95;
+  var v=jaVoice(); if(v)u.voice=v;
+  speechSynthesis.speak(u);
+}
+function lines(a){var d=el("div"); d.appendChild(el("div",a[0],"ja")); d.appendChild(el("div",a[1],"small")); d.appendChild(el("div",a[2])); return d;}
+function stages(n){var d=el("div",null,"stages"); NAMES.forEach(function(x,k){d.appendChild(el("span",(k+1)+" "+x,k===n?"on":""));}); return d;}
+var KEY="jp-order-progress";
+function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+var data={};
+try{data=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){data={};}
+// 本週（週一起）有練習的天數
+function weekDays(){var d=new Date(),n=0;var back=(d.getDay()+6)%7;for(var k=0;k<=back;k++){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-k);if(data[x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate()])n++;}return n;}
+function showProgress(){
+  var t=data[today()]||{done:0,ok:0};
+  var box=document.getElementById("progress"); box.textContent="";
+  box.appendChild(el("div","今天練了 "+t.done+" 句，會了 "+t.ok+" 句"));
+  box.appendChild(el("div","本週練習 "+weekDays()+" / 3 天","small"));
+}
+function onRate(ok){
+  var t=data[today()]||{done:0,ok:0}; t.done++; if(ok)t.ok++; data[today()]=t;
+  try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}
+  showProgress();
+}
+function show(){
+  app.textContent="";
+  if(i>=Q.length){
+    var end=el("div",null,"card");
+    end.appendChild(el("div","走完一輪了！","ja"));
+    end.appendChild(btn("再走一次",function(){i=0;show();},"pri"));
+    app.appendChild(end); return;
+  }
+  var q=Q[i], c=el("div",null,"card");
+  c.appendChild(stages(q.stage));
+  c.appendChild(el("div","第 "+(i+1)+" / "+Q.length+" 句","small"));
+  c.appendChild(el("div",q.sc));
+  var r=el("div",null,"row");
+  r.appendChild(btn("▶ 聽店員說",function(){speak(q.staff[0]);},"pri"));
+  r.appendChild(btn("慢速",function(){speak(q.staff[0],0.7);}));
+  c.appendChild(r);
+  var heard=lines(q.staff); heard.hidden=true;
+  var see=btn("聽不懂，看店員說什麼",function(){heard.hidden=false; see.hidden=true;});
+  c.appendChild(see); c.appendChild(heard);
+  c.appendChild(el("div","先開口回答，講完再看參考答案。","small"));
+  var back=el("div",null,"card"); back.hidden=true;
+  back.appendChild(el("div","參考回答","small"));
+  back.appendChild(lines(q.ans));
+  back.appendChild(btn("▶ 聽回答怎麼唸",function(){speak(q.ans[0]);}));
+  var rr=el("div",null,"row");
+  rr.appendChild(btn("再練",function(){onRate(false);i++;show();}));
+  rr.appendChild(btn("會了",function(){onRate(true);i++;show();},"pri"));
+  back.appendChild(rr);
+  var open=btn("我回答了，看參考答案",function(){back.hidden=false; open.hidden=true;});
+  c.appendChild(open); c.appendChild(back);
+  app.appendChild(c);
+}
+showProgress();
+show();
+</script>
+</body>
+</html>
