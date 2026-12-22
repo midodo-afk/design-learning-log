@@ -44,11 +44,19 @@ var NAMES=["進店","點餐","結帳"];
 var app=document.getElementById("app"), i=0;
 function el(tag,text,cls){var e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e;}
 function btn(text,fn,cls){var b=el("button",text,cls); b.type="button"; b.onclick=fn; return b;}
+// 挑比較像真人的日文聲音，避開 Eddy、Flo 這類機械音
+function jaVoice(){
+  var list=speechSynthesis.getVoices().filter(function(x){return /^ja/i.test(x.lang)&&!/Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i.test(x.name);});
+  var good=list.filter(function(x){return /enhanced|premium|natural|siri|高音質|プレミアム|拡張/i.test(x.name+x.voiceURI);});
+  var named=list.filter(function(x){return /O-ren|Kyoko|Otoya|Hattori|Nanami|Google/i.test(x.name);});
+  return good[0]||named[0]||list[0];
+}
+if(window.speechSynthesis)speechSynthesis.getVoices();
 function speak(t,rate){
   if(!window.speechSynthesis){alert("這個瀏覽器不能播放語音，請改用 Safari 或 Chrome，或直接看文字。");return;}
   speechSynthesis.cancel();
-  var u=new SpeechSynthesisUtterance(t); u.lang="ja-JP"; u.rate=rate||0.85;
-  var v=speechSynthesis.getVoices().filter(function(x){return /^ja/i.test(x.lang);})[0]; if(v)u.voice=v;
+  var u=new SpeechSynthesisUtterance(t); u.lang="ja-JP"; u.rate=rate||0.95;
+  var v=jaVoice(); if(v)u.voice=v;
   speechSynthesis.speak(u);
 }
 function lines(a){var d=el("div"); d.appendChild(el("div",a[0],"ja")); d.appendChild(el("div",a[1],"small")); d.appendChild(el("div",a[2])); return d;}
@@ -84,7 +92,7 @@ function show(){
   c.appendChild(el("div",q.sc));
   var r=el("div",null,"row");
   r.appendChild(btn("▶ 聽店員說",function(){speak(q.staff[0]);},"pri"));
-  r.appendChild(btn("慢速",function(){speak(q.staff[0],0.6);}));
+  r.appendChild(btn("慢速",function(){speak(q.staff[0],0.7);}));
   c.appendChild(r);
   var heard=lines(q.staff); heard.hidden=true;
   var see=btn("聽不懂，看店員說什麼",function(){heard.hidden=false; see.hidden=true;});
