@@ -27,6 +27,16 @@ button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:
 .answer{border-left:5px solid var(--red)}
 .ja{font-size:22px;font-weight:700}
 .small{font-size:14px;color:var(--sub)}
+.goal{font-size:19px;font-weight:700}
+.map{display:flex;flex-direction:column;gap:8px}
+.map button{display:flex;align-items:center;gap:12px;text-align:left}
+.map b{flex:none;width:36px;height:36px;border-radius:50%;background:var(--line);display:grid;place-items:center}
+.map button.now{border:2.5px solid var(--red)}
+.map button.done b{background:var(--ok);color:#fff}
+.map button span{flex:1}.map small{display:block;font-size:13px;color:var(--sub)}
+.dots{display:flex;gap:8px}
+.dots i{width:22px;height:22px;border-radius:50%;border:2px dashed var(--sub)}
+.dots i.on{background:var(--red);border:2px solid var(--red)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -36,7 +46,6 @@ button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:
     <h1>日文點餐練習</h1>
     <p>聽店員說話，你開口回答</p>
   </header>
-  <div class="card" id="progress"></div>
   <div id="app"></div>
 </main>
 <script>
@@ -51,7 +60,7 @@ var Q=[
  {stage:2,sc:"店員向你道謝。",staff:["ありがとうございました。","arigatō gozaimashita","謝謝光臨。"],ans:["ごちそうさまでした。","gochisōsama deshita","謝謝招待（我吃飽了）。"]}
 ];
 var NAMES=["進店","點餐","結帳"];
-var app=document.getElementById("app"), i=0;
+var app=document.getElementById("app");
 function el(tag,text,cls){var e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e;}
 function btn(text,fn,cls){var b=el("button",text,cls); b.type="button"; b.onclick=fn; return b;}
 // 挑比較像真人的日文聲音，避開 Eddy、Flo 這類機械音
@@ -75,37 +84,94 @@ var KEY="jp-order-progress";
 function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
 var data={};
 try{data=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){data={};}
-// 本週（週一起）有練習的天數
-function weekDays(){var d=new Date(),n=0;var back=(d.getDay()+6)%7;for(var k=0;k<=back;k++){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-k);if(data[x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate()])n++;}return n;}
-function showProgress(){
-  var t=data[today()]||{done:0,ok:0};
-  var box=document.getElementById("progress"); box.textContent="";
-  box.appendChild(el("div","今天練了 "+t.done+" 句，會了 "+t.ok+" 句"));
-  box.appendChild(el("div","本週練習 "+weekDays()+" / 3 天","small"));
+// 5 週的關卡：q 是要練的句子編號
+var WEEKS=[
+ {name:"進店",how:"進店的句子都按過「會了」",q:[0,1]},
+ {name:"點餐",how:"點餐的句子都按過「會了」",q:[2,3,4]},
+ {name:"結帳",how:"結帳的句子都按過「會了」",q:[5,6]},
+ {name:"全程走一遍",how:"一次走完 7 句，全部「會了」",q:[0,1,2,3,4,5,6],flag:"full"},
+ {name:"不看小抄挑戰",how:"一次走完 7 句，全部「會了」而且不偷看",q:[0,1,2,3,4,5,6],flag:"nopeek"}
+];
+var PKEY="jp-order-plan", plan={};
+try{plan=JSON.parse(localStorage.getItem(PKEY))||{};}catch(e){plan={};}
+if(!plan.got)plan.got={};
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function toDate(k){var p=k.split("-");return new Date(+p[0],p[1]-1,+p[2]);}
+// 第一次練習那天起算，之前有紀錄就用最早那天
+function startDay(){
+  if(plan.start)return toDate(plan.start);
+  var old=Object.keys(data).map(toDate).sort(function(x,y){return x-y;});
+  return old[0]||toDate(today());
 }
-function onRate(ok){
-  var t=data[today()]||{done:0,ok:0}; t.done++; if(ok)t.ok++; data[today()]=t;
-  try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}
-  showProgress();
+function daysIn(){return Math.round((toDate(today())-startDay())/86400000);}
+function weekNo(){return Math.min(5,Math.floor(daysIn()/7)+1);}
+// 這一週（從開始日起每 7 天一週）有練習的天數
+function weekDays(){var from=Math.floor(daysIn()/7)*7,s0=startDay();return Object.keys(data).filter(function(k){var n=Math.round((toDate(k)-s0)/86400000);return n>=from&&n<from+7;}).length;}
+function passed(w){return w.flag?!!plan[w.flag]:w.q.every(function(n){return plan.got[n];});}
+var run=null;
+function home(){
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  run=null; app.textContent="";
+  var g=el("div",null,"card");
+  g.appendChild(el("div","5 週後的目標","small"));
+  g.appendChild(el("div","在日本料理店點餐，聽得懂並回答店員的話，不看小抄。","goal"));
+  var days=weekDays(), dots=el("div",null,"dots");
+  for(var k=0;k<3;k++)dots.appendChild(el("i",null,k<days?"on":""));
+  g.appendChild(el("div","第 "+weekNo()+" / 5 週・本週練了 "+days+" / 3 天"));
+  g.appendChild(dots);
+  var t=data[today()]||{done:0,ok:0};
+  g.appendChild(el("div","今天練了 "+t.done+" 句，會了 "+t.ok+" 句","small"));
+  app.appendChild(g);
+  var next=-1; WEEKS.forEach(function(w,n){if(next<0&&!passed(w))next=n;});
+  var c=el("div",null,"card"), m=el("div",null,"map");
+  if(next<0)c.appendChild(el("div","5 關全過！你做到了 🎉","ja"));
+  else c.appendChild(btn("開始：第 "+(next+1)+" 關 "+WEEKS[next].name,function(){start(next);},"pri"));
+  WEEKS.forEach(function(w,n){
+    var done=passed(w);
+    var b=btn(null,function(){start(n);},done?"done":n===next?"now":"");
+    b.appendChild(el("b",done?"✓":String(n+1)));
+    var tx=el("span",w.name+(n+1===weekNo()?"（本週）":""));
+    tx.appendChild(el("small",w.how));
+    b.appendChild(tx); m.appendChild(b);
+  });
+  c.appendChild(m); app.appendChild(c);
+}
+function start(n){run={w:n,pos:0,ok:0,peeked:false};show();}
+function onRate(n,ok){
+  var t=data[today()]||{done:0,ok:0}; t.done++; if(ok)t.ok++;
+  if(!plan.start){var d=startDay();plan.start=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+  data[today()]=t; save(KEY,data);
+  if(ok){plan.got[n]=true;run.ok++;}
+  save(PKEY,plan);
+  run.pos++; show();
+}
+function finish(){
+  var w=WEEKS[run.w], all=run.ok===w.q.length;
+  if(w.q.length===Q.length&&all){plan.full=true; if(!run.peeked)plan.nopeek=true; save(PKEY,plan);}
+  var end=el("div",null,"card");
+  end.appendChild(el("div",passed(w)?"第 "+(run.w+1)+" 關過了！":"還差一點","ja"));
+  end.appendChild(el("div","這次會了 "+run.ok+" / "+w.q.length+" 句"));
+  if(!passed(w))end.appendChild(el("div","過關條件："+w.how,"small"));
+  var n=run.w;
+  end.appendChild(btn("再走一次",function(){start(n);}));
+  end.appendChild(btn("回地圖",home,"pri"));
+  app.appendChild(end);
 }
 function show(){
+  if(window.speechSynthesis)speechSynthesis.cancel();
   app.textContent="";
-  if(i>=Q.length){
-    var end=el("div",null,"card");
-    end.appendChild(el("div","走完一輪了！","ja"));
-    end.appendChild(btn("再走一次",function(){i=0;show();},"pri"));
-    app.appendChild(end); return;
-  }
-  var q=Q[i], c=el("div",null,"card");
+  var list=WEEKS[run.w].q;
+  if(run.pos>=list.length){finish();return;}
+  var id=list[run.pos], q=Q[id], c=el("div",null,"card");
   c.appendChild(stages(q.stage));
-  c.appendChild(el("div","第 "+(i+1)+" / "+Q.length+" 句","small"));
+  c.appendChild(el("div","第 "+(run.w+1)+" 關・第 "+(run.pos+1)+" / "+list.length+" 句","small"));
   c.appendChild(el("div",q.sc,"scene"));
   var r=el("div",null,"row");
   r.appendChild(btn("▶ 聽店員說",function(){speak(q.staff[0]);},"pri"));
   r.appendChild(btn("慢速",function(){speak(q.staff[0],0.7);}));
   c.appendChild(r);
   var heard=lines(q.staff); heard.className="bubble"; heard.hidden=true;
-  var see=btn("聽不懂，看店員說什麼",function(){heard.hidden=false; see.hidden=true;});
+  var see=btn("聽不懂，看店員說什麼",function(){heard.hidden=false; see.hidden=true; run.peeked=true;});
   c.appendChild(see); c.appendChild(heard);
   c.appendChild(el("div","先開口回答，講完再看參考答案。","small"));
   var back=el("div",null,"card answer"); back.hidden=true;
@@ -113,15 +179,15 @@ function show(){
   back.appendChild(lines(q.ans));
   back.appendChild(btn("▶ 聽回答怎麼唸",function(){speak(q.ans[0]);}));
   var rr=el("div",null,"row");
-  rr.appendChild(btn("再練",function(){onRate(false);i++;show();}));
-  rr.appendChild(btn("會了",function(){onRate(true);i++;show();},"pri"));
+  rr.appendChild(btn("再練",function(){onRate(id,false);}));
+  rr.appendChild(btn("會了",function(){onRate(id,true);},"pri"));
   back.appendChild(rr);
   var open=btn("我回答了，看參考答案",function(){back.hidden=false; open.hidden=true;});
   c.appendChild(open); c.appendChild(back);
   app.appendChild(c);
+  app.appendChild(btn("← 回地圖",home));
 }
-showProgress();
-show();
+home();
 </script>
 </body>
 </html>
