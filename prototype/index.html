@@ -60,6 +60,18 @@ var Q=[
  {stage:2,sc:"店員向你道謝。",staff:["ありがとうございました。","arigatō gozaimashita","謝謝光臨。"],ans:["ごちそうさまでした。","gochisōsama deshita","謝謝招待（我吃飽了）。"]}
 ];
 var NAMES=["進店","點餐","結帳"];
+// 超商一日課。ask:true 表示你先開口，staff 是店員的回應
+var K=[
+ {stage:0,ask:true,sc:"你找不到飯糰，想問店員在哪裡。",ans:["すみません、おにぎりはどこですか？","sumimasen, onigiri wa doko desu ka?","不好意思，飯糰在哪裡？"],staff:["あちらの棚にございます。","achira no tana ni gozaimasu","在那邊的架子上。"]},
+ {stage:0,ask:true,sc:"你在櫃台想買一份炸雞。",ans:["からあげをひとつください。","karaage o hitotsu kudasai","請給我一份炸雞。"],staff:["かしこまりました。","kashikomarimashita","好的。"]},
+ {stage:1,ask:true,sc:"你拿著飯糰，想問是什麼口味。",ans:["これは何味ですか？","kore wa nani-aji desu ka?","這是什麼口味？"],staff:["鮭です。","shake desu","鮭魚。"]},
+ {stage:1,ask:true,sc:"你怕辣，想問這個辣不辣。",ans:["これは辛いですか？","kore wa karai desu ka?","這個會辣嗎？"],staff:["いいえ、辛くないです。","iie, karakunai desu","不會，不辣。"]},
+ {stage:2,sc:"結帳時，店員看到你的便當。",staff:["お弁当、温めますか？","obentō, atatamemasu ka?","便當要加熱嗎？"],ans:["はい、お願いします。","hai, onegai shimasu","好，麻煩了。"]},
+ {stage:2,sc:"店員問要不要袋子。",staff:["袋はご利用ですか？","fukuro wa go-riyō desu ka?","需要袋子嗎？"],ans:["いいえ、大丈夫です。","iie, daijōbu desu","不用，沒關係。"]},
+ {stage:2,sc:"店員問要不要筷子。",staff:["お箸はお付けしますか？","ohashi wa otsuke shimasu ka?","要附筷子嗎？"],ans:["はい、一膳お願いします。","hai, ichizen onegai shimasu","要，請給我一雙。"]},
+ {stage:2,sc:"店員報金額。",staff:["五百円でございます。","gohyaku-en de gozaimasu","一共 500 日圓。"],ans:["Suicaでお願いします。","suika de onegai shimasu","我用 Suica 付。"]}
+];
+var KNAMES=["購買","問問題","結帳"];
 var app=document.getElementById("app");
 function el(tag,text,cls){var e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e;}
 function btn(text,fn,cls){var b=el("button",text,cls); b.type="button"; b.onclick=fn; return b;}
@@ -79,7 +91,7 @@ function speak(t,rate){
   speechSynthesis.speak(u);
 }
 function lines(a){var d=el("div"); d.appendChild(el("div",a[0],"ja")); d.appendChild(el("div",a[1],"small")); d.appendChild(el("div",a[2])); return d;}
-function stages(n){var d=el("div",null,"stages"); NAMES.forEach(function(x,k){d.appendChild(el("span",(k+1)+" "+x,k===n?"on":""));}); return d;}
+function stages(n,names){var d=el("div",null,"stages"); names.forEach(function(x,k){d.appendChild(el("span",(k+1)+" "+x,k===n?"on":""));}); return d;}
 var KEY="jp-order-progress";
 function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
 var data={};
@@ -135,17 +147,33 @@ function home(){
     b.appendChild(tx); m.appendChild(b);
   });
   c.appendChild(m); app.appendChild(c);
+  var x=el("div",null,"card");
+  x.appendChild(el("div","加開店面・一天學完","small"));
+  x.appendChild(el("div","超商"+(plan.konbini?" ✓ 已學會":""),"ja"));
+  x.appendChild(el("div","購買 → 問問題 → 結帳，8 句全部「會了」就完成。","small"));
+  x.appendChild(btn(plan.konbini?"再練一次超商":"開始超商一日課",startKonbini));
+  app.appendChild(x);
 }
-function start(n){run={w:n,pos:0,ok:0,peeked:false};show();}
+function start(n){run={w:n,list:WEEKS[n].q.slice(),pos:0,ok:0,peeked:false};show();}
+function startKonbini(){run={shop:true,list:K.map(function(q,n){return n;}),pos:0,ok:0};show();}
 function onRate(n,ok){
   var t=data[today()]||{done:0,ok:0}; t.done++; if(ok)t.ok++;
   if(!plan.start){var d=startDay();plan.start=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
   data[today()]=t; save(KEY,data);
-  if(ok){plan.got[n]=true;run.ok++;}
+  if(ok){run.ok++; if(!run.shop)plan.got[n]=true;}
+  else if(run.shop)run.list.push(n); // 超商：還不會的排到最後再練
   save(PKEY,plan);
   run.pos++; show();
 }
 function finish(){
+  if(run.shop){
+    plan.konbini=true; save(PKEY,plan);
+    var done=el("div",null,"card");
+    done.appendChild(el("div","超商一日課完成！","ja"));
+    done.appendChild(el("div",K.length+" 句都會了"));
+    done.appendChild(btn("回地圖",home,"pri"));
+    app.appendChild(done); return;
+  }
   var w=WEEKS[run.w], all=run.ok===w.q.length;
   if(w.q.length===Q.length&&all){plan.full=true; if(!run.peeked)plan.nopeek=true; save(PKEY,plan);}
   var end=el("div",null,"card");
@@ -160,29 +188,36 @@ function finish(){
 function show(){
   if(window.speechSynthesis)speechSynthesis.cancel();
   app.textContent="";
-  var list=WEEKS[run.w].q;
+  var list=run.list;
   if(run.pos>=list.length){finish();return;}
-  var id=list[run.pos], q=Q[id], c=el("div",null,"card");
-  c.appendChild(stages(q.stage));
-  c.appendChild(el("div","第 "+(run.w+1)+" 關・第 "+(run.pos+1)+" / "+list.length+" 句","small"));
+  var id=list[run.pos], q=(run.shop?K:Q)[id], c=el("div",null,"card");
+  c.appendChild(stages(q.stage,run.shop?KNAMES:NAMES));
+  c.appendChild(el("div",(run.shop?"超商":"第 "+(run.w+1)+" 關")+"・第 "+(run.pos+1)+" / "+list.length+" 句","small"));
   c.appendChild(el("div",q.sc,"scene"));
-  var r=el("div",null,"row");
-  r.appendChild(btn("▶ 聽店員說",function(){speak(q.staff[0]);},"pri"));
-  r.appendChild(btn("慢速",function(){speak(q.staff[0],0.7);}));
-  c.appendChild(r);
-  var heard=lines(q.staff); heard.className="bubble"; heard.hidden=true;
-  var see=btn("聽不懂，看店員說什麼",function(){heard.hidden=false; see.hidden=true; run.peeked=true;});
-  c.appendChild(see); c.appendChild(heard);
-  c.appendChild(el("div","先開口回答，講完再看參考答案。","small"));
+  if(!q.ask){
+    var r=el("div",null,"row");
+    r.appendChild(btn("▶ 聽店員說",function(){speak(q.staff[0]);},"pri"));
+    r.appendChild(btn("慢速",function(){speak(q.staff[0],0.7);}));
+    c.appendChild(r);
+    var heard=lines(q.staff); heard.className="bubble"; heard.hidden=true;
+    var see=btn("聽不懂，看店員說什麼",function(){heard.hidden=false; see.hidden=true; run.peeked=true;});
+    c.appendChild(see); c.appendChild(heard);
+  }
+  c.appendChild(el("div",q.ask?"這次你先開口問，講完再看參考說法。":"先開口回答，講完再看參考答案。","small"));
   var back=el("div",null,"card answer"); back.hidden=true;
-  back.appendChild(el("div","參考回答","small"));
+  back.appendChild(el("div",q.ask?"參考說法":"參考回答","small"));
   back.appendChild(lines(q.ans));
-  back.appendChild(btn("▶ 聽回答怎麼唸",function(){speak(q.ans[0]);}));
+  back.appendChild(btn("▶ 聽怎麼唸",function(){speak(q.ans[0]);}));
+  if(q.ask){
+    back.appendChild(el("div","店員回你","small"));
+    var reply=lines(q.staff); reply.className="bubble"; back.appendChild(reply);
+    back.appendChild(btn("▶ 聽店員回答",function(){speak(q.staff[0]);}));
+  }
   var rr=el("div",null,"row");
   rr.appendChild(btn("再練",function(){onRate(id,false);}));
   rr.appendChild(btn("會了",function(){onRate(id,true);},"pri"));
   back.appendChild(rr);
-  var open=btn("我回答了，看參考答案",function(){back.hidden=false; open.hidden=true;});
+  var open=btn(q.ask?"我問了，看參考說法":"我回答了，看參考答案",function(){back.hidden=false; open.hidden=true;});
   c.appendChild(open); c.appendChild(back);
   app.appendChild(c);
   app.appendChild(btn("← 回地圖",home));
