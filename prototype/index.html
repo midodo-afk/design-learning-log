@@ -79,7 +79,8 @@ function btn(text,fn,cls){var b=el("button",text,cls); b.type="button"; b.onclic
 function jaVoice(){
   var list=speechSynthesis.getVoices().filter(function(x){return /^ja/i.test(x.lang)&&!/Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i.test(x.name);});
   var good=list.filter(function(x){return /enhanced|premium|natural|siri|高音質|プレミアム|拡張/i.test(x.name+x.voiceURI);});
-  var named=list.filter(function(x){return /O-ren|Kyoko|Otoya|Hattori|Nanami|Google/i.test(x.name);});
+  // Google、Nanami 通常比基本版 Kyoko 自然，先挑
+  var named=list.filter(function(x){return /Google|Nanami/i.test(x.name);}).concat(list.filter(function(x){return /O-ren|Kyoko|Otoya|Hattori/i.test(x.name);}));
   return good[0]||named[0]||list[0];
 }
 if(window.speechSynthesis)speechSynthesis.getVoices();
