@@ -5,27 +5,37 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>日文點餐練習</title>
 <style>
+:root{--ink:#3b2a24;--sub:#8a776a;--bg:#f6ecda;--paper:#fffaf0;--red:#b83a2b;--navy:#24385b;--line:#e6d5b8;--ok:#4f7a52}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;background:#f7f1e3;color:#3b2f2a;line-height:1.6}
-main{max-width:430px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:14px}
-h1{font-size:28px}
-.sub{color:#7d6e63}
-.card{background:#fff;border:2px solid #3b2f2a;padding:16px;display:flex;flex-direction:column;gap:10px}
-button{font:inherit;font-size:18px;min-height:52px;border:2px solid #3b2f2a;background:#fff;color:#3b2f2a;cursor:pointer;touch-action:manipulation;padding:8px 12px}
-button.pri{background:#d9572b;color:#fff;font-weight:700}
+body{font-family:"PingFang TC","Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;color-scheme:light}
+main{max-width:430px;margin:0 auto;padding:0 16px 40px;display:flex;flex-direction:column;gap:14px}
+#app{display:flex;flex-direction:column;gap:14px}
+header{background:var(--navy);color:#fff;text-align:center;margin:0 -16px;padding:22px 16px 26px;-webkit-mask:radial-gradient(12px at 50% 100%,#0000 98%,#000) 50% 0/25% 100%}
+h1{font-size:28px;letter-spacing:4px}
+header p{font-size:14px;opacity:.85}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 4px 14px rgba(90,60,30,.10)}
+button{font:inherit;font-size:17px;min-height:52px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation;padding:8px 12px}
+button:active{transform:scale(.98)}
+button:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
 .row{display:flex;gap:8px}.row button{flex:1}
 .stages{display:flex;gap:6px;font-size:14px}
-.stages span{flex:1;text-align:center;border-bottom:4px solid #d9cdb5;color:#7d6e63}
-.stages span.on{border-color:#d9572b;color:#3b2f2a;font-weight:700}
+.stages span{flex:1;text-align:center;border-radius:99px;background:var(--line);color:var(--sub);padding:2px 0}
+.stages span.on{background:var(--navy);color:#fff;font-weight:700}
+.scene{font-weight:700}
+.bubble{background:#fff;border:1px solid var(--line);border-radius:4px 16px 16px 16px;padding:10px 14px}
+.answer{border-left:5px solid var(--red)}
 .ja{font-size:22px;font-weight:700}
-.small{font-size:14px;color:#7d6e63}
+.small{font-size:14px;color:var(--sub)}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <h1>日文點餐練習</h1>
-  <p class="sub">聽店員說話，你開口回答。進店 → 點餐 → 結帳。</p>
+  <header>
+    <h1>日文點餐練習</h1>
+    <p>聽店員說話，你開口回答</p>
+  </header>
   <div class="card" id="progress"></div>
   <div id="app"></div>
 </main>
@@ -89,16 +99,16 @@ function show(){
   var q=Q[i], c=el("div",null,"card");
   c.appendChild(stages(q.stage));
   c.appendChild(el("div","第 "+(i+1)+" / "+Q.length+" 句","small"));
-  c.appendChild(el("div",q.sc));
+  c.appendChild(el("div",q.sc,"scene"));
   var r=el("div",null,"row");
   r.appendChild(btn("▶ 聽店員說",function(){speak(q.staff[0]);},"pri"));
   r.appendChild(btn("慢速",function(){speak(q.staff[0],0.7);}));
   c.appendChild(r);
-  var heard=lines(q.staff); heard.hidden=true;
+  var heard=lines(q.staff); heard.className="bubble"; heard.hidden=true;
   var see=btn("聽不懂，看店員說什麼",function(){heard.hidden=false; see.hidden=true;});
   c.appendChild(see); c.appendChild(heard);
   c.appendChild(el("div","先開口回答，講完再看參考答案。","small"));
-  var back=el("div",null,"card"); back.hidden=true;
+  var back=el("div",null,"card answer"); back.hidden=true;
   back.appendChild(el("div","參考回答","small"));
   back.appendChild(lines(q.ans));
   back.appendChild(btn("▶ 聽回答怎麼唸",function(){speak(q.ans[0]);}));
